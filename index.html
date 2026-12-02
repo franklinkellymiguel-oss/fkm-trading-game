@@ -282,7 +282,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (logado()) {
       const p = N.perfil || {};
       mostrarConta('<div class="ola"><h3 style="font-size:24px">Olá, ' + esc(p.apelido || "") + "</h3>" + r + '<p class="muted">' + esc(p.nome || "") + " · " + esc(N.usuario.email) + '</p><p>Suas partidas ficam na nuvem: continue de onde parou em qualquer computador.</p>' +
-        '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a></div>' +
+        (N.pendente ? '<div class="msg" role="status"><b>Aguardando aprovação.</b> ' + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a></div>') +
         '<div class="linha-ola">' + (p.admin ? '<a class="bt contorno peq" href="admin.html">Painel do administrador</a>' : "") + '<button class="bt contorno peq" data-c="sair">Sair da conta</button></div></div>');
       return;
     }
@@ -322,6 +322,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     const b = ev.target.closest("[data-jogar]"); if (!b) return;
     if (!N && CFG.preparo) { desenharConta("entrar"); $("conta").scrollIntoView(); return; }
     if (N && !logado()) { desenharConta("entrar", { ok: false, msg: "Entre na sua conta (ou crie uma) para jogar." }); $("conta").scrollIntoView(); return; }
+    if (N && N.pendente) { desenharConta("entrar", { ok: false, msg: N.MSG_PENDENTE }); $("conta").scrollIntoView(); return; }
     location.href = b.dataset.jogar;
   });
   // sugestão (só com conta)

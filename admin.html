@@ -54,7 +54,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
   } catch (e) { app.innerHTML = '<div class="msg ruim">Não foi possível falar com o servidor de contas.</div>'; return; }
   if (!N.perfil || !N.perfil.admin) { app.innerHTML = '<div class="msg ruim">Acesso restrito ao administrador. <a href="index.html">Voltar ao início</a></div>'; return; }
 
-  let perfis = [], partidas = [], sugestoes = [], ficticios = [], aba = "desempenho", filtro = { jogo: "", status: "", busca: "" };
+  let perfis = [], partidas = [], sugestoes = [], ficticios = [], aba = "aprovacoes", filtro = { jogo: "", status: "", busca: "" };
   // jogadores fictícios do ranking (tabela ranking_ficticio, só o admin lê; sem a migração 03 a lista fica vazia)
   async function lerFicticios() { try { const r = await N.api.sb.from("ranking_ficticio").select("semente,papel,apelido,resultado"); return r.error ? [] : r.data || []; } catch (e) { return []; } }
   async function ler() { [perfis, partidas, sugestoes, ficticios] = await Promise.all([N.api.adminPerfis(), N.api.adminPartidas(), N.api.adminSugestoes(), lerFicticios()]); }
@@ -68,8 +68,20 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       '<div class="cartao"><b>' + partidas.length + '</b><span>partidas salvas</span></div><div class="cartao"><b>' + partidas.filter((p) => p.concluida).length + '</b><span>partidas concluídas</span></div>' +
       '<div class="cartao"><b>' + sugestoes.filter((s) => s.status === "nova").length + '</b><span>sugestões novas (de ' + sugestoes.length + ")</span></div></div>";
     const ab = (k, t) => '<button data-aba="' + k + '" aria-selected="' + (aba === k) + '">' + t + "</button>";
-    h += '<div class="abas">' + ab("desempenho", "Desempenho") + ab("usuarios", "Usuários") + ab("partidas", "Progresso") + ab("sugestoes", "Sugestões") + ab("ranking", "Ranking") + "</div>";
-    if (aba === "desempenho") {
+    const pend = perfis.filter((p) => p.aprovado === false && p.ativo !== false);
+    h += '<div class="abas">' + ab("aprovacoes", "Aprovações" + (pend.length ? " (" + pend.length + ")" : "")) + ab("desempenho", "Desempenho") + ab("usuarios", "Usuários") + ab("partidas", "Progresso") + ab("sugestoes", "Sugestões") + ab("ranking", "Ranking") + "</div>";
+    if (aba === "aprovacoes") {
+      const temColuna = perfis.some((p) => p.aprovado !== undefined);
+      h += !temColuna ? '<div class="cartao msg">A aprovação de acesso ainda não está ativa: rode a <b>supabase\\migracao_04_aprovacao.sql</b> no SQL Editor do Supabase.</div>'
+        : '<p class="muted">Contas que aguardam a sua aprovação para baixar e jogar. Quem aguarda consegue entrar na conta e ver o aviso, mas não abre os jogos nem grava partidas.</p>' +
+          (pend.length ? '<div class="filtros"><button class="bt ouro peq" data-aprovar="todos">Aprovar todas (' + pend.length + ')</button></div>' : "") +
+          '<div class="cartao rol"><table><thead><tr><th>Nome</th><th>Apelido</th><th>E-mail</th><th>Cadastro</th><th class="d">Partidas</th><th></th></tr></thead><tbody>' +
+          (pend.length ? pend.map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.apelido) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.criado_em) + '</td><td class="d num">' + partidas.filter((x) => x.usuario === p.id).length +
+            '</td><td style="white-space:nowrap"><button class="bt ouro peq" data-aprovar="' + p.id + '">Aprovar</button> <button class="bt contorno peq" data-ativo="' + p.id + '" data-v="0">Desativar</button></td></tr>').join("")
+            : '<tr><td colspan="6" class="muted">Nenhuma conta aguardando aprovação.</td></tr>') + "</tbody></table></div>" +
+          '<details style="margin-top:14px"><summary>Contas aprovadas (' + perfis.filter((p) => p.aprovado).length + ')</summary><div class="cartao rol" style="margin-top:8px"><table><tbody>' +
+          perfis.filter((p) => p.aprovado && !p.admin).map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.aprovado_em) + '</td><td><button class="bt contorno peq" data-aprovar="' + p.id + '" data-v="0">Retirar aprovação</button></td></tr>').join("") + "</tbody></table></div></details>";
+    } else if (aba === "desempenho") {
       h += '<p class="muted">Só jogadores reais (os fictícios do ranking não entram). "Jogo completo" = partida de 12 meses; missões contadas à parte. Resultado = patrimônio final − inicial.</p>' +
         '<div class="filtros"><button class="bt contorno peq" data-csv="desempenho">Exportar CSV (os dois jogos)</button></div>' +
         desempenho("COMERCIALIZADORA", 8) + desempenho("GERADOR", 14);
@@ -81,9 +93,9 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
         lista.map((p) => { const c = cont[p.id] || { n: 0, f: 0 }; return "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.apelido) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.criado_em) + '</td><td class="num">' + data(p.ultimo_acesso) + '</td><td class="d num">' + c.n + '</td><td class="d num">' + c.f + "</td><td>" + (p.admin ? "sim" : "") + "</td><td>" + situacao(p) + "</td></tr>"; }).join("") + "</tbody></table></div>";
     } else if (aba === "partidas") {
       const lista = partidas.filter((p) => !filtro.jogo || p.papel === filtro.jogo);
-      h += '<div class="filtros">' + selJogo() + '<button class="bt contorno peq" data-csv="partidas">Exportar CSV</button></div><div class="cartao rol"><table><thead><tr><th>Jogador</th><th>Jogo</th><th>Partida</th><th>Cenário</th><th>Tipo</th><th class="d">Mês</th><th>Situação</th><th class="d">Resultado</th><th>Atualizada</th></tr></thead><tbody>' +
+      h += '<div class="filtros">' + selJogo() + '<button class="bt contorno peq" data-csv="partidas">Exportar CSV</button></div><div class="cartao rol"><table><thead><tr><th>Jogador</th><th>Jogo</th><th>Partida</th><th>Cenário</th><th>Tipo</th><th class="d">Mês</th><th>Situação</th><th class="d">Resultado</th><th>Atualizada</th><th></th></tr></thead><tbody>' +
         lista.map((p) => "<tr><td>" + esc((P[p.usuario] || {}).apelido || "?") + "</td><td>" + papelTxt(p.papel) + "</td><td>" + esc(p.nome) + '</td><td class="num">' + esc(p.semente) + "</td><td>" + (p.missao ? "Missão " + p.missao : "Jogo completo") +
-          '</td><td class="d num">' + (p.mes != null ? p.mes + (p.meses ? "/" + p.meses : "") : "—") + "</td><td>" + (p.concluida ? "concluída" : "em andamento") + '</td><td class="d num">' + rs(p.resultado) + '</td><td class="num">' + data(p.atualizado) + "</td></tr>").join("") + "</tbody></table></div>";
+          '</td><td class="d num">' + (p.mes != null ? p.mes + (p.meses ? "/" + p.meses : "") : "—") + "</td><td>" + (p.concluida ? "concluída" : "em andamento") + '</td><td class="d num">' + rs(p.resultado) + '</td><td class="num">' + data(p.atualizado) + '</td><td><button class="bt contorno peq" data-rel="' + esc(p.usuario + "|" + p.id) + '">Relatório</button></td></tr>').join("") + "</tbody></table></div>";
     } else if (aba === "sugestoes") {
       const lista = sugestoes.filter((s) => (!filtro.jogo || s.jogo === filtro.jogo) && (!filtro.status || s.status === filtro.status));
       h += '<div class="filtros">' + selJogo(true) + '<label class="campo">Status<select data-f="status"><option value="">todos</option>' + ["nova", "lida", "feita"].map((s) => '<option' + (filtro.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></label>" +
@@ -146,6 +158,25 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
         '</td><td class="num">' + data(x.jogada) + "</td></tr>").join("") + "</tbody></table></div>";
     return h;
   }
+  // Relatório de uma partida: carrega uma vez o motor do jogo (do bucket protegido, no site), lê o estado gravado e monta
+  let motor = null;
+  function carregarMotor() {
+    if (motor) return motor;
+    const arqs = ["dados/mercado.js", "dados/precos.js", "dados/mre.js", "dados/swaps.js", "motor/base.js", "motor/motor.js", "ui/graficos.js", "ui/relatorio.js"];
+    motor = (async () => {
+      if (CFG.bucket) await N.carregarJogo(arqs, CFG.versao || "1"); else for (const a of arqs) await carregar(a);
+      return { M: await window.Jogo.carregarMercado(), PR: window.Jogo.carregarPrecos() };
+    })();
+    motor.catch(() => { motor = null; });
+    return motor;
+  }
+  async function relatorioDe(pa, apelido) {
+    if (!pa) throw new Error("partida não encontrada");
+    const [{ M, PR }, est] = await Promise.all([carregarMotor(), N.api.sb.from("partidas").select("estado").eq("usuario", pa.usuario).eq("id", pa.id).maybeSingle()]);
+    if (est.error || !est.data || !est.data.estado) throw new Error(est.error ? est.error.message : "estado da partida não gravado");
+    const PP = window.Jogo.restaurarPartida(M, PR, est.data.estado);
+    return (w) => window.Relatorio.abrir(PP, { jogador: apelido || "Jogador", partida: pa.nome || "" }, w);
+  }
   function selJogo(entrada) {
     const ops = [["", "todos"], ["COMERCIALIZADORA", "Comercializadora"], ["GERADOR", "Gerador"]].concat(entrada ? [["ENTRADA", "Página de entrada"]] : []);
     return '<label class="campo">Jogo<select data-f="jogo">' + ops.map(([v, t]) => '<option value="' + v + '"' + (filtro.jogo === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label>";
@@ -162,6 +193,19 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       if (!p || !confirm((ativar ? "Reativar" : "Desativar") + " a conta de " + p.nome + " (" + p.email + ")?" + (ativar ? "" : "\n\nA pessoa não consegue mais entrar, salvar partidas nem enviar sugestões, e sai do ranking. Dá para reativar depois."))) return;
       at.disabled = true;
       N.api.adminAtivo(p.id, ativar).then(async () => { perfis = await N.api.adminPerfis(); desenhar(); }, (e) => { alert("Não foi possível: " + e.message); at.disabled = false; });
+      return; }
+    const ap = ev.target.closest("[data-aprovar]");
+    if (ap) { const todos = ap.dataset.aprovar === "todos", valor = ap.dataset.v !== "0", alvo = todos ? perfis.filter((p) => p.aprovado === false && p.ativo !== false) : perfis.filter((p) => p.id === ap.dataset.aprovar);
+      if (!alvo.length || (todos && !confirm("Aprovar o acesso de " + alvo.length + " conta(s)?")) || (!valor && !confirm("Retirar a aprovação de " + alvo[0].nome + "? A pessoa deixa de abrir os jogos."))) return;
+      ap.disabled = true;
+      N.api.sb.from("perfis").update({ aprovado: valor }).in("id", alvo.map((p) => p.id)).then((r) => { if (r.error) throw new Error(r.error.message); return N.api.adminPerfis(); })
+        .then((l) => { perfis = l; desenhar(); }, (e) => { alert("Não foi possível: " + e.message); ap.disabled = false; });
+      return; }
+    const rl = ev.target.closest("[data-rel]");
+    if (rl) { const [u, idp] = rl.dataset.rel.split("|"), pa = partidas.find((x) => x.usuario === u && x.id === idp), w = window.open("", "_blank");
+      if (!w) { alert("O navegador bloqueou a janela do relatório. Permita janelas pop-up para este site."); return; }
+      w.document.write("<p style='font:15px sans-serif;padding:20px'>Montando o relatório…</p>");
+      relatorioDe(pa, (porId()[u] || {}).apelido).then((ok) => ok(w), (e) => { w.document.body.innerHTML = "<p style='font:15px sans-serif;padding:20px'>Não foi possível montar o relatório: " + esc(e.message || e) + "</p>"; });
       return; }
     const t = ev.target.closest("[data-aba],[data-csv]"); if (!t) return;
     if (t.dataset.aba) { aba = t.dataset.aba; filtro.jogo = ""; desenhar(); return; }
