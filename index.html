@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noai, noimageai">
+<meta name="GPTBot" content="noindex, nofollow">
+<meta name="ClaudeBot" content="noindex, nofollow">
+<meta name="CCBot" content="noindex, nofollow">
 <title>ACE · Ambiente de Competição em Energia</title>
 <meta name="description" content="Jogos de simulação do mercado de energia elétrica brasileiro, com regras da CCEE e dados reais de 2021 a 2026. Uma iniciativa da FKM Energy Strategy.">
 <!-- prévia ao compartilhar o link (WhatsApp, LinkedIn, Teams, e-mail): endereços absolutos -->
@@ -149,7 +153,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     <p class="f2">Agora existe o ACE.</p>
     <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="4 12 229 72" role="img" aria-label="ACE"><defs><linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="#c98f2f"/></linearGradient><linearGradient id="b" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="84"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd8ee"/></linearGradient></defs><polygon points="4,84 40,12 56,12 92,84 75,84 48,30 21,84" fill="url(#b)"/><polygon points="48,49 65.5,84 30.5,84" fill="url(#o)"/><path d="M160.5 27.5 A29 29 0 1 0 160.5 68.5" fill="none" stroke="url(#b)" stroke-width="14"/><path d="M177 12H233V26H177Z M177 41H225V55H177Z M177 70H233V84H177Z" fill="url(#b)"/></svg></h1>
     <p class="nome">Ambiente de Competição em Energia</p>
-    <p class="sub">Opere uma comercializadora ou uma geradora no mercado livre de energia, com as regras e os prazos da CCEE e o PLD hora a hora que realmente aconteceu.</p>
+    <p class="sub">Opere uma comercializadora, uma geradora ou a compra de energia de um consumidor no mercado livre, com as regras e os prazos da CCEE e o PLD hora a hora que realmente aconteceu.</p>
     <div class="acoes"><a class="bt ouro" href="#jogos">Escolher um jogo</a><a class="bt claro" href="#conta" id="ctaConta">Entrar ou criar conta</a></div>
   </div>
   <p class="leg">Relevo: PLD horário do SE/CO, out/2025 a set/2026, média móvel de 3 dias. Fonte: CCEE</p>
@@ -160,7 +164,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
       <span class="selo"><i></i>Dados reais da CCEE · 2021 a 2026</span>
       <h2>O mercado que aconteceu, agora na sua mesa</h2>
       <p class="sub">Cada cenário é um trecho da história do PLD. O mesmo código repete o mesmo ano para todos os jogadores.</p>
-      <div class="numeros"><div><b>2</b><span>jogos: comercializador e gerador</span></div><div><b>22</b><span>missões curtas, uma por conceito</span></div><div><b>50 mil+</b><span>horas de PLD real</span></div></div>
+      <div class="numeros"><div><b>3</b><span>jogos: comercializador, gerador e consumidor</span></div><div><b>22</b><span>missões curtas, uma por conceito</span></div><div><b>50 mil+</b><span>horas de PLD real</span></div></div>
     </div>
     <div class="tela" aria-label="Gráfico do PLD médio mensal do SE/CO de 2021 a 2026">
       <div class="topo"><b>PLD MÉDIO MENSAL · SE/CO</b><span class="var" id="pldVar"></span></div>
@@ -173,10 +177,11 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
 </section>
 
 <section class="bloco" id="jogos"><div class="limite">
-  <div class="titulo-sec"><small>Escolha o seu jogo</small><h2>Dois lados do mesmo mercado</h2><p>Cada jogo dura um ano de operação, com missões curtas para aprender um conceito de cada vez. O mesmo código de cenário repete o mesmo ano, para a turma comparar decisões.</p></div>
+  <div class="titulo-sec"><small>Escolha o seu jogo</small><h2>Três lados do mesmo mercado</h2><p>Cada jogo dura um ano de operação, com missões curtas para aprender um conceito de cada vez. O mesmo código de cenário repete o mesmo ano, para a turma comparar decisões.</p></div>
   <div class="abas" role="tablist">
     <button role="tab" aria-selected="true" aria-controls="jogoC" id="abaC">Jogo da Comercializadora</button>
     <button role="tab" aria-selected="false" aria-controls="jogoG" id="abaG">Jogo do Gerador</button>
+    <button role="tab" aria-selected="false" aria-controls="jogoK" id="abaK">Jogo do Consumidor</button>
   </div>
   <article class="jogo" id="jogoC" role="tabpanel" aria-labelledby="abaC">
     <div class="foto" style="background-image:url('img/hero.jpg')"><div class="rot"><span>Trading de energia</span><b>Comercializadora</b></div></div>
@@ -196,6 +201,16 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
       <ul><li>Garantia física e sazonalização para lastro (PdC 3.3)</li><li>MRE de 2027: perfil médio de 5 anos, GSF, energia secundária e TEO</li><li>Perfil horário de cada fonte e custo de modulação</li><li>Swaps de fonte precificados pelo histórico de captura</li></ul>
       <div class="etiquetas"><span>14 missões</span><span>Portfólio sorteado ou escolhido</span><span>Regime do MRE de 2027</span></div>
       <div><button class="bt navy" data-jogar="gerador.html">Jogar como geradora</button></div>
+    </div>
+  </article>
+  <article class="jogo" id="jogoK" role="tabpanel" aria-labelledby="abaK" hidden>
+    <div class="foto" style="background-image:url('img/relevo.jpg')"><div class="rot"><span>Mercado livre e tarifa</span><b>Consumidor</b></div></div>
+    <div class="txt">
+      <h3>Quanto a sua empresa economiza no mercado livre?</h3>
+      <p class="muted">Você compra a energia de um consumidor livre ou especial por doze meses. O cenário sorteia o ramo, a distribuidora, a tarifa, o porte e se a empresa migrou antes ou depois da Lei 15.269/2025. Todo mês, a fatura no mercado livre é comparada com a da distribuidora.</p>
+      <ul><li>Tarifa de aplicação da distribuidora: TUSD, TE, demanda, ponta e bandeira</li><li>Consumidor especial: desconto na TUSD e energia incentivada</li><li>Compra de energia, modulação, lastro de 100% e liquidação ao PLD</li><li>Placar: economia em % do que a empresa pagaria no cativo</li></ul>
+      <div class="etiquetas"><span>12 meses</span><span>Tarifas reais da ANEEL</span><span>Lei 15.269/2025</span></div>
+      <div><button class="bt navy" data-jogar="consumidor.html">Jogar como consumidor</button></div>
     </div>
   </article>
 </div></section>
@@ -263,9 +278,10 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
   })();
 
   // ---------- abas dos jogos ----------
-  const abas = [["abaC", "jogoC"], ["abaG", "jogoG"]];
+  const abas = [["abaC", "jogoC"], ["abaG", "jogoG"], ["abaK", "jogoK"]];
   abas.forEach(([a, j]) => $(a).addEventListener("click", () => abas.forEach(([b, k]) => { $(b).setAttribute("aria-selected", String(b === a)); $(k).hidden = k !== j; })));
   if (/gerador/.test(location.hash)) $("abaG").click();
+  if (/consumidor/.test(location.hash)) $("abaK").click();
 
   // ---------- conta (Supabase). Sem configuração: modo local, sem conta ----------
   let N = null;
@@ -288,7 +304,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
       const p = N.perfil || {};
       mostrarConta('<div class="ola"><h3 style="font-size:24px">Olá, ' + esc(p.apelido || "") + "</h3>" + r + '<p class="muted">' + esc(p.nome || "") + " · " + esc(N.usuario.email) + '</p><p>Suas partidas ficam na nuvem: continue de onde parou em qualquer computador.</p>' +
         (N.diasRestantes !== null && !N.pendente && N.diasRestantes <= 30 ? '<div class="msg" role="status">O seu acesso vence em ' + N.acessoAte.toLocaleDateString("pt-BR") + " (faltam " + N.diasRestantes + ' dias). Para renovar, responda o e-mail da FKM ou escreva para fkmenergystrategy@gmail.com.</div>' : "") +
-        (N.pendente ? '<div class="msg" role="status"><b>' + (N.vencido ? "Acesso vencido." : "Aguardando o pagamento.") + "</b> " + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a></div>') +
+        (N.pendente ? '<div class="msg" role="status"><b>' + (N.vencido ? "Acesso vencido." : "Aguardando o pagamento.") + "</b> " + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a><a class="bt navy" href="consumidor.html">Jogo do Consumidor</a></div>') +
         '<div class="linha-ola">' + (p.admin ? '<a class="bt contorno peq" href="admin.html">Painel do administrador</a>' : "") + '<button class="bt contorno peq" data-c="sair">Sair da conta</button></div></div>');
       return;
     }
@@ -316,10 +332,10 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     ev.preventDefault(); const f = ev.target, d = Object.fromEntries(new FormData(f)), bt = f.querySelector("button"); bt.disabled = true;
     let r;
     if (f.dataset.f === "criar") { d.termos = !!d.termos; r = await N.cadastrar(d);
-      if (r.ok && r.entrou && volta && /^(comercializador|gerador)\.html$/.test(volta)) { location.href = volta; return; }
+      if (r.ok && r.entrou && volta && /^(comercializador|gerador|consumidor)\.html$/.test(volta)) { location.href = volta; return; }
       if (!r.ok) { desenharConta("criar", r); const g = f.closest("#cxConta").querySelector('form[data-f="criar"]'); if (g) for (const [k, v] of Object.entries(d)) { const el = g.elements[k]; if (el && el.type !== "password" && el.type !== "checkbox") el.value = v; } }
       else { desenharConta("entrar", r); if (r.entrou) carregarRanking(); } }
-    else if (f.dataset.f === "entrar") { r = await N.entrar(d.email, d.senha); if (r.ok && volta && /^(comercializador|gerador|admin)\.html$/.test(volta)) { location.href = volta; return; } desenharConta("entrar", r); if (r.ok) carregarRanking(); }
+    else if (f.dataset.f === "entrar") { r = await N.entrar(d.email, d.senha); if (r.ok && volta && /^(comercializador|gerador|consumidor|admin)\.html$/.test(volta)) { location.href = volta; return; } desenharConta("entrar", r); if (r.ok) carregarRanking(); }
     else if (f.dataset.f === "esqueci") { r = await N.recuperar(d.email); desenharConta("esqueci", r); }
     else if (f.dataset.f === "nova-senha") { r = await N.novaSenha(d.senha); history.replaceState(null, "", "index.html"); desenharConta("entrar", r); }
     bt.disabled = false;
@@ -350,8 +366,8 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
       const top = Object.entries(g).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
       if (!top.length) { $("rank").innerHTML = '<div class="cartao"><p class="muted">Ainda não há partidas completas. Seja o primeiro!</p></div>'; return; }
       const det = await Promise.all(top.map(([k]) => { const [papel, sem] = k.split("|"); return N.ranking(sem, papel).then((l) => [papel, sem, l]); }));
-      $("rank").innerHTML = det.map(([papel, sem, l]) => '<div class="cartao"><h3>' + (papel === "GERADOR" ? "Gerador" : "Comercializadora") + " · cenário " + esc(sem) + '</h3><table><tbody>' +
-        l.slice(0, 5).map((x, k) => '<tr><td><span class="pos' + (k === 0 ? " p1" : "") + '">' + (k + 1) + "</span></td><td>" + esc(x.apelido) + '</td><td class="d num">' + rs(x.resultado) + "</td></tr>").join("") + "</tbody></table></div>").join("");
+      $("rank").innerHTML = det.map(([papel, sem, l]) => '<div class="cartao"><h3>' + (papel === "GERADOR" ? "Gerador" : papel === "CONSUMIDOR" ? "Consumidor" : "Comercializadora") + " · cenário " + esc(sem) + '</h3><table><tbody>' +
+        l.slice(0, 5).map((x, k) => '<tr><td><span class="pos' + (k === 0 ? " p1" : "") + '">' + (k + 1) + "</span></td><td>" + esc(x.apelido) + '</td><td class="d num">' + (papel === "CONSUMIDOR" ? Number(x.resultado).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%" : rs(x.resultado)) + "</td></tr>").join("") + "</tbody></table></div>").join("");
     } catch (e) { $("rank").innerHTML = '<div class="cartao"><p class="muted">Ranking indisponível agora.</p></div>'; }
   }
   // volta da recuperação de senha (o Supabase abre a sessão pelo link) ou do e-mail de confirmação

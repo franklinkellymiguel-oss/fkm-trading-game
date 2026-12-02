@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noai, noimageai">
+<meta name="GPTBot" content="noindex, nofollow">
+<meta name="ClaudeBot" content="noindex, nofollow">
+<meta name="CCBot" content="noindex, nofollow">
 <title>Painel do administrador · ACE</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="img/favicon.png">
@@ -42,7 +46,8 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const data = (s) => s ? new Date(s).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—";
   const rs = (v) => v == null ? "—" : "R$ " + Math.round(v).toLocaleString("pt-BR");
-  const papelTxt = (p) => p === "GERADOR" ? "Gerador" : "Comercializadora";
+  const papelTxt = (p) => p === "GERADOR" ? "Gerador" : p === "CONSUMIDOR" ? "Consumidor" : "Comercializadora";
+  const resTxt = (papel, v) => papel === "CONSUMIDOR" ? (v == null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%") : rs(v);
   function carregar(src) { return new Promise((ok, falha) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = falha; document.head.appendChild(s); }); }
 
   let N;
@@ -87,7 +92,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
     } else if (aba === "desempenho") {
       h += '<p class="muted">Só jogadores reais (os fictícios do ranking não entram). "Jogo completo" = partida de 12 meses; missões contadas à parte. Resultado = patrimônio final − inicial.</p>' +
         '<div class="filtros"><button class="bt contorno peq" data-csv="desempenho">Exportar CSV (os dois jogos)</button></div>' +
-        desempenho("COMERCIALIZADORA", 8) + desempenho("GERADOR", 14);
+        desempenho("COMERCIALIZADORA", 8) + desempenho("GERADOR", 14) + desempenho("CONSUMIDOR", 0);
     } else if (aba === "usuarios") {
       const cont = {}; partidas.forEach((p) => { const c = (cont[p.usuario] = cont[p.usuario] || { n: 0, f: 0 }); c.n++; if (p.concluida) c.f++; });
       const b = filtro.busca.toLowerCase(), lista = perfis.filter((p) => !b || [p.nome, p.apelido, p.email].join(" ").toLowerCase().includes(b));
@@ -98,7 +103,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       const lista = partidas.filter((p) => !filtro.jogo || p.papel === filtro.jogo);
       h += '<div class="filtros">' + selJogo() + '<button class="bt contorno peq" data-csv="partidas">Exportar CSV</button></div><div class="cartao rol"><table><thead><tr><th>Jogador</th><th>Jogo</th><th>Partida</th><th>Cenário</th><th>Tipo</th><th class="d">Mês</th><th>Situação</th><th class="d">Resultado</th><th>Atualizada</th><th></th></tr></thead><tbody>' +
         lista.map((p) => "<tr><td>" + esc((P[p.usuario] || {}).apelido || "?") + "</td><td>" + papelTxt(p.papel) + "</td><td>" + esc(p.nome) + '</td><td class="num">' + esc(p.semente) + "</td><td>" + (p.missao ? "Missão " + p.missao : "Jogo completo") +
-          '</td><td class="d num">' + (p.mes != null ? p.mes + (p.meses ? "/" + p.meses : "") : "—") + "</td><td>" + (p.concluida ? "concluída" : "em andamento") + '</td><td class="d num">' + rs(p.resultado) + '</td><td class="num">' + data(p.atualizado) + '</td><td><button class="bt contorno peq" data-rel="' + esc(p.usuario + "|" + p.id) + '">Relatório</button></td></tr>').join("") + "</tbody></table></div>";
+          '</td><td class="d num">' + (p.mes != null ? p.mes + (p.meses ? "/" + p.meses : "") : "—") + "</td><td>" + (p.concluida ? "concluída" : "em andamento") + '</td><td class="d num">' + resTxt(p.papel, p.resultado) + '</td><td class="num">' + data(p.atualizado) + '</td><td><button class="bt contorno peq" data-rel="' + esc(p.usuario + "|" + p.id) + '">Relatório</button></td></tr>').join("") + "</tbody></table></div>";
     } else if (aba === "sugestoes") {
       const lista = sugestoes.filter((s) => (!filtro.jogo || s.jogo === filtro.jogo) && (!filtro.status || s.status === filtro.status));
       h += '<div class="filtros">' + selJogo(true) + '<label class="campo">Status<select data-f="status"><option value="">todos</option>' + ["nova", "lida", "feita"].map((s) => '<option' + (filtro.status === s ? " selected" : "") + ">" + s + "</option>").join("") + "</select></label>" +
@@ -117,7 +122,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       h += '<p class="muted">' + (ficticios.length ? ficticios.length + " jogadores fictícios em " + new Set(ficticios.map((f) => f.papel + f.semente)).size + " cenários (10 por cenário, criados quando a 1ª partida completa do cenário é concluída). Só você vê a marca." : "Sem jogadores fictícios: rode a supabase\\migracao_03_ficticios.sql no SQL Editor.") + "</p>";
       h += ks.length ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">' + ks.map((k) => { const [papel, sem] = k.split("|"), l = lin[k].sort((a, b) => b.resultado - a.resultado), reais = l.filter((x) => !x.fic).length;
         return '<div class="cartao"><h3 style="font-size:16px;margin-bottom:8px">' + papelTxt(papel) + " · cenário " + esc(sem) + " (" + reais + " reais + " + (l.length - reais) + ' fictícios)</h3><table><tbody>' +
-          l.map((x, i) => "<tr" + (x.fic ? ' style="color:var(--ink2)"' : "") + "><td>" + (i + 1) + "</td><td>" + esc(x.apelido) + (x.fic ? ' <span class="st lida">fictício</span>' : "") + '</td><td class="d num">' + rs(x.resultado) + "</td></tr>").join("") + "</tbody></table></div>"; }).join("") + "</div>"
+          l.map((x, i) => "<tr" + (x.fic ? ' style="color:var(--ink2)"' : "") + "><td>" + (i + 1) + "</td><td>" + esc(x.apelido) + (x.fic ? ' <span class="st lida">fictício</span>' : "") + '</td><td class="d num">' + resTxt(papel, x.resultado) + "</td></tr>").join("") + "</tbody></table></div>"; }).join("") + "</div>"
         : '<div class="cartao muted">Ainda não há partidas completas concluídas.</div>';
     }
     app.innerHTML = h;
@@ -149,14 +154,14 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
     const med = conc.length ? conc.reduce((a, x) => a + x, 0) / conc.length : null, mediana = conc.length ? (conc.length % 2 ? conc[(conc.length - 1) / 2] : (conc[conc.length / 2 - 1] + conc[conc.length / 2]) / 2) : null;
     const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "—");
     const k = (v, t) => '<div class="cartao"><b>' + v + "</b><span>" + t + "</span></div>";
-    let h = '<h2 style="font-size:22px;margin:28px 0 4px">' + (papel === "GERADOR" ? "Jogo do Gerador" : "Jogo da Comercializadora") + "</h2>" +
+    let h = '<h2 style="font-size:22px;margin:28px 0 4px">' + (papel === "GERADOR" ? "Jogo do Gerador" : papel === "CONSUMIDOR" ? "Jogo do Consumidor" : "Jogo da Comercializadora") + "</h2>" +
       '<div class="kpis">' + k(L.length, "jogadores") + k(ini, "jogos completos iniciados") + k(conc.length + ' <small style="font-size:14px">(' + pct(conc.length, ini) + ")</small>", "jogos completos concluídos") +
-      k(rs(med), "resultado médio (concluídos)") + k(rs(mediana), "resultado mediano") + k(pct(conc.filter((x) => x > 0).length, conc.length), "terminaram com lucro") +
-      k(conc.length ? rs(conc[conc.length - 1]) : "—", "melhor resultado") + k(mis, "missões terminadas (de " + nMissoes + " por jogador)") + "</div>";
+      k(resTxt(papel, med), "resultado médio (concluídos)") + k(resTxt(papel, mediana), "resultado mediano") + k(pct(conc.filter((x) => x > 0).length, conc.length), "terminaram com lucro") +
+      k(conc.length ? resTxt(papel, conc[conc.length - 1]) : "—", "melhor resultado") + k(mis, "missões terminadas (de " + nMissoes + " por jogador)") + "</div>";
     if (!L.length) return h + '<div class="cartao muted">Ninguém jogou este jogo ainda.</div>';
     h += '<div class="cartao rol"><table><thead><tr><th>#</th><th>Apelido</th><th>Nome</th><th class="d">Completos<br>concl./inic.</th><th class="d">Melhor</th><th class="d">Médio</th><th class="d">Último</th><th class="d">Cenários</th><th>Missões terminadas</th><th>Em andamento</th><th>Última jogada</th></tr></thead><tbody>' +
       L.map((x, i) => '<tr><td class="num">' + (i + 1) + "</td><td>" + esc(x.perfil.apelido || "?") + (x.perfil.ativo === false ? ' <span class="st nova">desativada</span>' : "") + "</td><td>" + esc(x.perfil.nome || "") +
-        '</td><td class="d num">' + x.concluidas + " / " + x.iniciadas + '</td><td class="d num">' + rs(x.melhor) + '</td><td class="d num">' + rs(x.media) + '</td><td class="d num">' + rs(x.ultimo) + '</td><td class="d num">' + x.cenarios +
+        '</td><td class="d num">' + x.concluidas + " / " + x.iniciadas + '</td><td class="d num">' + resTxt(papel, x.melhor) + '</td><td class="d num">' + resTxt(papel, x.media) + '</td><td class="d num">' + resTxt(papel, x.ultimo) + '</td><td class="d num">' + x.cenarios +
         "</td><td>" + x.missoes.length + " de " + nMissoes + (x.missoes.length ? '<br><span class="ctx">' + x.missoes.join(", ") + "</span>" : "") + "</td><td>" + (x.andamento ? "mês " + x.andamento + (x.meses ? " de " + x.meses : "") : "—") +
         '</td><td class="num">' + data(x.jogada) + "</td></tr>").join("") + "</tbody></table></div>";
     return h;
@@ -181,7 +186,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
     return (w) => window.Relatorio.abrir(PP, { jogador: apelido || "Jogador", partida: pa.nome || "" }, w);
   }
   function selJogo(entrada) {
-    const ops = [["", "todos"], ["COMERCIALIZADORA", "Comercializadora"], ["GERADOR", "Gerador"]].concat(entrada ? [["ENTRADA", "Página de entrada"]] : []);
+    const ops = [["", "todos"], ["COMERCIALIZADORA", "Comercializadora"], ["GERADOR", "Gerador"], ["CONSUMIDOR", "Consumidor"]].concat(entrada ? [["ENTRADA", "Página de entrada"]] : []);
     return '<label class="campo">Jogo<select data-f="jogo">' + ops.map(([v, t]) => '<option value="' + v + '"' + (filtro.jogo === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label>";
   }
   function ctxTxt(c) { if (!c || typeof c !== "object") return ""; return Object.entries(c).filter(([k]) => k !== "jogo").map(([k, v]) => k + ": " + (typeof v === "object" ? JSON.stringify(v) : v)).join(" · "); }
@@ -220,7 +225,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
     const t = ev.target.closest("[data-aba],[data-csv]"); if (!t) return;
     if (t.dataset.aba) { aba = t.dataset.aba; filtro.jogo = ""; desenhar(); return; }
     const P = porId();
-    if (t.dataset.csv === "desempenho") { const lin = []; [["COMERCIALIZADORA", 8], ["GERADOR", 14]].forEach(([pp, nm]) => linhasDesempenho(pp).forEach((x) => lin.push([papelTxt(pp), x.perfil.apelido, x.perfil.nome, x.perfil.email, x.iniciadas, x.concluidas, x.melhor, x.media, x.ultimo, x.cenarios, x.missoes.length + "/" + nm, x.missoes.join(","), x.andamento, x.jogada.toISOString()])));
+    if (t.dataset.csv === "desempenho") { const lin = []; [["COMERCIALIZADORA", 8], ["GERADOR", 14], ["CONSUMIDOR", 0]].forEach(([pp, nm]) => linhasDesempenho(pp).forEach((x) => lin.push([papelTxt(pp), x.perfil.apelido, x.perfil.nome, x.perfil.email, x.iniciadas, x.concluidas, x.melhor, x.media, x.ultimo, x.cenarios, x.missoes.length + "/" + nm, x.missoes.join(","), x.andamento, x.jogada.toISOString()])));
       csv("desempenho", ["jogo", "apelido", "nome", "email", "completos_iniciados", "completos_concluidos", "melhor", "medio", "ultimo", "cenarios", "missoes_terminadas", "missoes", "mes_em_andamento", "ultima_jogada"], lin); }
     if (t.dataset.csv === "usuarios") csv("usuarios", ["nome", "apelido", "email", "cadastro", "ultimo_acesso", "admin", "ativo"], perfis.map((p) => [p.nome, p.apelido, p.email, p.criado_em, p.ultimo_acesso, p.admin, p.ativo !== false]));
     if (t.dataset.csv === "partidas") csv("partidas", ["apelido", "email", "jogo", "partida", "cenario", "missao", "mes", "meses", "concluida", "resultado", "atualizado"], partidas.map((p) => [(P[p.usuario] || {}).apelido, (P[p.usuario] || {}).email, p.papel, p.nome, p.semente, p.missao, p.mes, p.meses, p.concluida, p.resultado, p.atualizado]));
