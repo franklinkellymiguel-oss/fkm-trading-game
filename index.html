@@ -102,6 +102,11 @@ section.bloco { padding: 84px 0 0; }
 .lado ul { margin: 18px 0 0; padding-left: 20px; color: rgba(255, 255, 255, .85); display: grid; gap: 8px; }
 .ola { display: flex; flex-direction: column; gap: 16px; }
 .ola .linha-ola { display: flex; flex-wrap: wrap; gap: 10px; }
+/* dica do preço no botão de cadastro: ao passar o mouse, ao focar pelo teclado ou ao tocar (celular) */
+.dica-preco { position: relative; display: inline-block; }
+.dica-preco .dica { position: absolute; left: 0; bottom: calc(100% + 10px); width: min(340px, 86vw); background: var(--navy); color: #fff; font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 10px; box-shadow: var(--sombra); opacity: 0; visibility: hidden; transition: opacity .15s; z-index: 5; }
+.dica-preco .dica::after { content: ""; position: absolute; left: 22px; top: 100%; border: 7px solid transparent; border-top-color: var(--navy); }
+.dica-preco:hover .dica, .dica-preco:focus-within .dica, .dica-preco.aberta .dica { opacity: 1; visibility: visible; }
 /* ranking */
 .rank { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
 .rank .cartao h3 { font-size: 17px; margin-bottom: 10px; }
@@ -282,7 +287,8 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (logado()) {
       const p = N.perfil || {};
       mostrarConta('<div class="ola"><h3 style="font-size:24px">Olá, ' + esc(p.apelido || "") + "</h3>" + r + '<p class="muted">' + esc(p.nome || "") + " · " + esc(N.usuario.email) + '</p><p>Suas partidas ficam na nuvem: continue de onde parou em qualquer computador.</p>' +
-        (N.pendente ? '<div class="msg" role="status"><b>Aguardando aprovação.</b> ' + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a></div>') +
+        (N.diasRestantes !== null && !N.pendente && N.diasRestantes <= 30 ? '<div class="msg" role="status">O seu acesso vence em ' + N.acessoAte.toLocaleDateString("pt-BR") + " (faltam " + N.diasRestantes + ' dias). Para renovar, responda o e-mail da FKM ou escreva para fkmenergystrategy@gmail.com.</div>' : "") +
+        (N.pendente ? '<div class="msg" role="status"><b>' + (N.vencido ? "Acesso vencido." : "Aguardando o pagamento.") + "</b> " + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a></div>') +
         '<div class="linha-ola">' + (p.admin ? '<a class="bt contorno peq" href="admin.html">Painel do administrador</a>' : "") + '<button class="bt contorno peq" data-c="sair">Sair da conta</button></div></div>');
       return;
     }
@@ -292,9 +298,9 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (modo === "criar") h += '<form class="form" data-f="criar"><label class="campo">Nome completo<input name="nome" autocomplete="name" required></label>' +
       '<div class="duas"><label class="campo">Apelido no ranking<input name="apelido" maxlength="20" required></label><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label></div>' +
       '<div class="duas"><label class="campo">Senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><label class="campo">Repita a senha<input type="password" name="senha2" autocomplete="new-password" required></label></div>' +
-      '<label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos de Uso</a>, inclusive a proibição de copiar ou redistribuir o jogo.</span></label>' +
+      '<label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos de Uso</a>, inclusive o preço de R$ 100,00 por 12 meses de acesso e a proibição de copiar ou redistribuir o jogo.</span></label>' +
       '<div class="msg" style="font-size:13px"><b>Use um e-mail verdadeiro e seu.</b> Contas com e-mail inválido, inexistente ou de outra pessoa serão desativadas, com a perda das partidas e do lugar no ranking.</div>' +
-      '<button class="bt ouro">Criar conta</button><p class="muted" style="font-size:13px">O apelido aparece no ranking; o nome e o e-mail, não.</p></form>';
+      '<span class="dica-preco"><button class="bt ouro" aria-describedby="dicaPreco">Criar conta</button><span class="dica" id="dicaPreco" role="tooltip">O acesso custa R$ 100,00 por 12 meses (pagamento único), com as atualizações e novas versões do período. Depois do cadastro, você recebe por e-mail as informações para o pagamento; confirmado o pagamento, o acesso é liberado.</span></span><p class="muted" style="font-size:13px">O apelido aparece no ranking; o nome e o e-mail, não.</p></form>';
     else if (modo === "esqueci") h += '<form class="form" data-f="esqueci"><label class="campo">E-mail da conta<input type="email" name="email" autocomplete="email" required></label><button class="bt ouro">Enviar link para nova senha</button><button type="button" class="bt contorno peq" data-c="entrar">Voltar</button></form>';
     else h += '<form class="form" data-f="entrar"><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label><label class="campo">Senha<input type="password" name="senha" autocomplete="current-password" required></label>' +
       '<button class="bt ouro">Entrar</button><button type="button" class="bt contorno peq" data-c="esqueci">Esqueci a senha</button></form>';
@@ -305,6 +311,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (b.dataset.c === "sair") { await N.sair(); desenharConta("entrar", { ok: true, msg: "Você saiu da conta." }); carregarRanking(); return; }
     desenharConta(b.dataset.c);
   });
+  $("cxConta").addEventListener("touchstart", (ev) => { const w = ev.target.closest(".dica-preco"); if (w && !w.classList.contains("aberta")) { w.classList.add("aberta"); ev.preventDefault(); } }, { passive: false });
   $("cxConta").addEventListener("submit", async (ev) => {
     ev.preventDefault(); const f = ev.target, d = Object.fromEntries(new FormData(f)), bt = f.querySelector("button"); bt.disabled = true;
     let r;

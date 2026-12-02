@@ -68,8 +68,8 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       '<div class="cartao"><b>' + partidas.length + '</b><span>partidas salvas</span></div><div class="cartao"><b>' + partidas.filter((p) => p.concluida).length + '</b><span>partidas concluídas</span></div>' +
       '<div class="cartao"><b>' + sugestoes.filter((s) => s.status === "nova").length + '</b><span>sugestões novas (de ' + sugestoes.length + ")</span></div></div>";
     const ab = (k, t) => '<button data-aba="' + k + '" aria-selected="' + (aba === k) + '">' + t + "</button>";
-    const pend = perfis.filter((p) => p.aprovado === false && p.ativo !== false);
-    h += '<div class="abas">' + ab("aprovacoes", "Aprovações" + (pend.length ? " (" + pend.length + ")" : "")) + ab("desempenho", "Desempenho") + ab("usuarios", "Usuários") + ab("partidas", "Progresso") + ab("sugestoes", "Sugestões") + ab("ranking", "Ranking") + "</div>";
+    const pend = perfis.filter((p) => p.aprovado === false && p.ativo !== false), vencem = perfis.filter((p) => p.aprovado && !p.admin && p.aprovado_ate && new Date(p.aprovado_ate) - Date.now() <= 30 * 864e5).length;
+    h += '<div class="abas">' + ab("aprovacoes", "Aprovações" + (pend.length + vencem ? " (" + (pend.length + vencem) + ")" : "")) + ab("desempenho", "Desempenho") + ab("usuarios", "Usuários") + ab("partidas", "Progresso") + ab("sugestoes", "Sugestões") + ab("ranking", "Ranking") + "</div>";
     if (aba === "aprovacoes") {
       const temColuna = perfis.some((p) => p.aprovado !== undefined);
       h += !temColuna ? '<div class="cartao msg">A aprovação de acesso ainda não está ativa: rode a <b>supabase\\migracao_04_aprovacao.sql</b> no SQL Editor do Supabase.</div>'
@@ -79,8 +79,11 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
           (pend.length ? pend.map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.apelido) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.criado_em) + '</td><td class="d num">' + partidas.filter((x) => x.usuario === p.id).length +
             '</td><td style="white-space:nowrap"><button class="bt ouro peq" data-aprovar="' + p.id + '">Aprovar</button> <button class="bt contorno peq" data-ativo="' + p.id + '" data-v="0">Desativar</button></td></tr>').join("")
             : '<tr><td colspan="6" class="muted">Nenhuma conta aguardando aprovação.</td></tr>') + "</tbody></table></div>" +
+          (() => { const ag = Date.now(), venc = perfis.filter((p) => p.aprovado && !p.admin && p.aprovado_ate), vencidos = venc.filter((p) => new Date(p.aprovado_ate) <= ag), prox = venc.filter((p) => new Date(p.aprovado_ate) > ag && new Date(p.aprovado_ate) - ag <= 30 * 864e5);
+            const linha = (p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.aprovado_ate) + '</td><td style="white-space:nowrap"><button class="bt ouro peq" data-renovar="' + p.id + '">Renovar 12 meses</button> <a class="bt contorno peq" href="mailto:' + encodeURIComponent(p.email) + "?subject=" + encodeURIComponent("ACE: o seu acesso vence em " + new Date(p.aprovado_ate).toLocaleDateString("pt-BR")) + "&body=" + encodeURIComponent("Olá, " + p.apelido + "!\n\nO seu acesso ao ACE vence em " + new Date(p.aprovado_ate).toLocaleDateString("pt-BR") + ". Para renovar por mais 12 meses (R$ 100,00, pagamento único), faça o PIX para a chave CNPJ 30.404.696/0001-82 e responda este e-mail com o comprovante.\n\nFKM Energy Strategy") + '">Avisar por e-mail</a></td></tr>';
+            return (vencidos.length || prox.length ? '<h3 style="margin:18px 0 8px">Vencidos (' + vencidos.length + ") e vencendo em 30 dias (" + prox.length + ')</h3><div class="cartao rol"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Vence em</th><th></th></tr></thead><tbody>' + vencidos.concat(prox).map(linha).join("") + "</tbody></table></div>" : ""); })() +
           '<details style="margin-top:14px"><summary>Contas aprovadas (' + perfis.filter((p) => p.aprovado).length + ')</summary><div class="cartao rol" style="margin-top:8px"><table><tbody>' +
-          perfis.filter((p) => p.aprovado && !p.admin).map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.aprovado_em) + '</td><td><button class="bt contorno peq" data-aprovar="' + p.id + '" data-v="0">Retirar aprovação</button></td></tr>').join("") + "</tbody></table></div></details>";
+          perfis.filter((p) => p.aprovado && !p.admin).map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">aprovada ' + data(p.aprovado_em) + "<br>vence " + data(p.aprovado_ate) + '</td><td><button class="bt contorno peq" data-aprovar="' + p.id + '" data-v="0">Retirar aprovação</button></td></tr>').join("") + "</tbody></table></div></details>";
     } else if (aba === "desempenho") {
       h += '<p class="muted">Só jogadores reais (os fictícios do ranking não entram). "Jogo completo" = partida de 12 meses; missões contadas à parte. Resultado = patrimônio final − inicial.</p>' +
         '<div class="filtros"><button class="bt contorno peq" data-csv="desempenho">Exportar CSV (os dois jogos)</button></div>' +
@@ -200,6 +203,13 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
       ap.disabled = true;
       N.api.sb.from("perfis").update({ aprovado: valor }).in("id", alvo.map((p) => p.id)).then((r) => { if (r.error) throw new Error(r.error.message); return N.api.adminPerfis(); })
         .then((l) => { perfis = l; desenhar(); }, (e) => { alert("Não foi possível: " + e.message); ap.disabled = false; });
+      return; }
+    const rn = ev.target.closest("[data-renovar]");
+    if (rn) { const p = perfis.find((x) => x.id === rn.dataset.renovar); if (!p) return;
+      const base = new Date(Math.max(Date.now(), p.aprovado_ate ? new Date(p.aprovado_ate).getTime() : 0)), ate = new Date(base); ate.setMonth(ate.getMonth() + 12);
+      if (!confirm("Renovar o acesso de " + p.nome + " até " + ate.toLocaleDateString("pt-BR") + "?")) return; rn.disabled = true;
+      N.api.sb.from("perfis").update({ aprovado_ate: ate.toISOString() }).eq("id", p.id).then((r) => { if (r.error) throw new Error(r.error.message); return N.api.adminPerfis(); })
+        .then((l) => { perfis = l; desenhar(); }, (e) => { alert("Não foi possível: " + e.message); rn.disabled = false; });
       return; }
     const rl = ev.target.closest("[data-rel]");
     if (rl) { const [u, idp] = rl.dataset.rel.split("|"), pa = partidas.find((x) => x.usuario === u && x.id === idp), w = window.open("", "_blank");
