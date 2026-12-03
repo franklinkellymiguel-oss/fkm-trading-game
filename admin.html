@@ -28,9 +28,19 @@ h1 { font-size: 30px; margin-bottom: 6px; }
 .st { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
 .st.nova { background: #fdecc8; color: #7a4e00; } .st.lida { background: var(--soft); color: var(--ink2); } .st.feita { background: var(--okw); color: var(--ok); }
 tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
+/* retorno das ações do painel (pedido do usuário em 03/12/2026: o botão Aprovar não dava sinal) */
+#avisos { position: fixed; top: 18px; right: 18px; z-index: 50; display: flex; flex-direction: column; gap: 10px; width: min(420px, calc(100vw - 36px)); }
+.aviso { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(7, 16, 42, .22); border-left: 5px solid var(--ok); font-size: 14px; animation: avisoEntra .25s ease-out; }
+.aviso.ruim { border-left-color: #c0392b; } .aviso.espera { border-left-color: #d9a94e; }
+.aviso b.ic { font-size: 18px; line-height: 1.2; color: var(--ok); } .aviso.ruim b.ic { color: #c0392b; } .aviso.espera b.ic { color: #a87a22; }
+.aviso div { flex: 1; } .aviso button { border: 0; background: transparent; font-size: 18px; line-height: 1; cursor: pointer; color: var(--ink2); }
+@keyframes avisoEntra { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+.bt.feito { background: var(--ok) !important; color: #fff !important; border-color: var(--ok) !important; }
+tr.aprovada td { background: var(--okw); transition: background .3s; }
 </style>
 </head>
 <body>
+<div id="avisos" role="status" aria-live="polite"></div>
 <header class="nav"><div class="limite">
   <a href="index.html"><img class="logo" src="img/fkm-logo.png" alt="FKM Energy Strategy"></a>
   <nav><a class="lk" href="index.html">Início</a><a class="lk" href="comercializador.html">Comercializadora</a><a class="lk" href="gerador.html">Gerador</a></nav>
@@ -66,6 +76,31 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
   try { await ler(); } catch (e) { app.innerHTML = '<div class="msg ruim">Erro ao ler os dados: ' + esc(e.message) + "</div>"; return; }
   const porId = () => Object.fromEntries(perfis.map((p) => [p.id, p]));
 
+  // aviso no canto da tela; devolve funções para trocar o texto ou fechar
+  const dia = (s) => new Date(s).toLocaleDateString("pt-BR");
+  function aviso(msg, tipo, seg) {
+    const el = document.createElement("div"), ic = { ok: "✓", ruim: "!", espera: "…" };
+    const pinta = (m, t) => { el.className = "aviso " + (t || "ok"); el.innerHTML = '<b class="ic">' + (ic[t || "ok"] || "✓") + "</b><div>" + m + '</div><button aria-label="Fechar">×</button>'; el.querySelector("button").onclick = () => el.remove(); };
+    let tm; const prazo = (s) => { clearTimeout(tm); if (s) tm = setTimeout(() => el.remove(), s * 1000); };
+    pinta(msg, tipo); document.getElementById("avisos").appendChild(el); prazo(seg === undefined ? 8 : seg);
+    return { trocar: (m, t, s) => { pinta(m, t); prazo(s === undefined ? 10 : s); }, fechar: () => el.remove() };
+  }
+  // e-mail de boas-vindas pela função aviso-liberacao (supabase/functions/aviso-liberacao)
+  async function enviarBoasVindas(ids) {
+    const s = await N.api.sessao(); if (!s) throw new Error("sessão expirada; entre de novo");
+    const r = await fetch(CFG.url + "/functions/v1/" + (CFG.funcaoAviso || "aviso-liberacao"), { method: "POST", headers: { Authorization: "Bearer " + s.access_token, apikey: CFG.chave, "content-type": "application/json" }, body: JSON.stringify({ ids }) });
+    if (r.status === 404) throw new Error("a função de e-mail ainda não está implantada no Supabase");
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || "erro " + r.status);
+    return j;
+  }
+  function avisarBoasVindas(alvo, av) {
+    return enviarBoasVindas(alvo.map((p) => p.id)).then((j) => {
+      const falhas = (j.resultados || []).filter((x) => !x.ok);
+      if (!falhas.length) av.trocar("E-mail de boas-vindas enviado para " + (alvo.length === 1 ? esc(alvo[0].email) : alvo.length + " contas") + ".", "ok");
+      else av.trocar("E-mail de boas-vindas: " + j.enviados + " enviado(s), " + falhas.length + " com erro (" + esc(falhas[0].erro || "") + "). Dá para reenviar em <b>Contas aprovadas</b>.", "ruim", 0);
+    }, (e) => av.trocar("A conta foi aprovada, mas o e-mail de boas-vindas não saiu: " + esc(e.message) + ". Dá para reenviar em <b>Contas aprovadas</b>.", "ruim", 0));
+  }
+
   function desenhar() {
     const P = porId(), ativos7 = perfis.filter((p) => p.ultimo_acesso && Date.now() - new Date(p.ultimo_acesso) < 7 * 864e5).length;
     let h = '<h1>Painel do administrador</h1><p class="muted">Dados lidos agora do Supabase. Nome e e-mail dos jogadores só aparecem aqui.</p>' +
@@ -88,7 +123,7 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
             const linha = (p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">' + data(p.aprovado_ate) + '</td><td style="white-space:nowrap"><button class="bt ouro peq" data-renovar="' + p.id + '">Renovar 12 meses</button> <a class="bt contorno peq" href="mailto:' + encodeURIComponent(p.email) + "?subject=" + encodeURIComponent("ACE: o seu acesso vence em " + new Date(p.aprovado_ate).toLocaleDateString("pt-BR")) + "&body=" + encodeURIComponent("Olá, " + p.apelido + "!\n\nO seu acesso ao ACE vence em " + new Date(p.aprovado_ate).toLocaleDateString("pt-BR") + ". Para renovar por mais 12 meses (R$ 100,00, pagamento único), faça o PIX para a chave CNPJ 30.404.696/0001-82 e responda este e-mail com o comprovante.\n\nFKM Energy Strategy") + '">Avisar por e-mail</a></td></tr>';
             return (vencidos.length || prox.length ? '<h3 style="margin:18px 0 8px">Vencidos (' + vencidos.length + ") e vencendo em 30 dias (" + prox.length + ')</h3><div class="cartao rol"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Vence em</th><th></th></tr></thead><tbody>' + vencidos.concat(prox).map(linha).join("") + "</tbody></table></div>" : ""); })() +
           '<details style="margin-top:14px"><summary>Contas aprovadas (' + perfis.filter((p) => p.aprovado).length + ')</summary><div class="cartao rol" style="margin-top:8px"><table><tbody>' +
-          perfis.filter((p) => p.aprovado && !p.admin).map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">aprovada ' + data(p.aprovado_em) + "<br>vence " + data(p.aprovado_ate) + '</td><td><button class="bt contorno peq" data-aprovar="' + p.id + '" data-v="0">Retirar aprovação</button></td></tr>').join("") + "</tbody></table></div></details>";
+          perfis.filter((p) => p.aprovado && !p.admin).map((p) => "<tr><td>" + esc(p.nome) + "</td><td>" + esc(p.email) + '</td><td class="num">aprovada ' + data(p.aprovado_em) + "<br>vence " + data(p.aprovado_ate) + '</td><td style="white-space:nowrap"><button class="bt contorno peq" data-boasvindas="' + p.id + '">Reenviar boas-vindas</button> <button class="bt contorno peq" data-aprovar="' + p.id + '" data-v="0">Retirar aprovação</button></td></tr>').join("") + "</tbody></table></div></details>";
     } else if (aba === "desempenho") {
       h += '<p class="muted">Só jogadores reais (os fictícios do ranking não entram). "Jogo completo" = partida de 12 meses; missões contadas à parte. Resultado = patrimônio final − inicial.</p>' +
         '<div class="filtros"><button class="bt contorno peq" data-csv="desempenho">Exportar CSV (os dois jogos)</button></div>' +
@@ -200,21 +235,35 @@ tr.abre { cursor: pointer; } tr.abre:hover { background: var(--soft); }
     if (at) { const p = perfis.find((x) => x.id === at.dataset.ativo), ativar = at.dataset.v === "1";
       if (!p || !confirm((ativar ? "Reativar" : "Desativar") + " a conta de " + p.nome + " (" + p.email + ")?" + (ativar ? "" : "\n\nA pessoa não consegue mais entrar, salvar partidas nem enviar sugestões, e sai do ranking. Dá para reativar depois."))) return;
       at.disabled = true;
-      N.api.adminAtivo(p.id, ativar).then(async () => { perfis = await N.api.adminPerfis(); desenhar(); }, (e) => { alert("Não foi possível: " + e.message); at.disabled = false; });
+      N.api.adminAtivo(p.id, ativar).then(async () => { perfis = await N.api.adminPerfis(); desenhar(); aviso("Conta de <b>" + esc(p.nome) + "</b> " + (ativar ? "reativada" : "desativada") + ".", "ok"); }, (e) => { aviso("Não foi possível: " + esc(e.message), "ruim", 0); at.disabled = false; });
       return; }
     const ap = ev.target.closest("[data-aprovar]");
     if (ap) { const todos = ap.dataset.aprovar === "todos", valor = ap.dataset.v !== "0", alvo = todos ? perfis.filter((p) => p.aprovado === false && p.ativo !== false) : perfis.filter((p) => p.id === ap.dataset.aprovar);
       if (!alvo.length || (todos && !confirm("Aprovar o acesso de " + alvo.length + " conta(s)?")) || (!valor && !confirm("Retirar a aprovação de " + alvo[0].nome + "? A pessoa deixa de abrir os jogos."))) return;
-      ap.disabled = true;
+      const rotulo = ap.textContent; ap.disabled = true; ap.textContent = valor ? "Aprovando…" : "Retirando…";
       N.api.sb.from("perfis").update({ aprovado: valor }).in("id", alvo.map((p) => p.id)).then((r) => { if (r.error) throw new Error(r.error.message); return N.api.adminPerfis(); })
-        .then((l) => { perfis = l; desenhar(); }, (e) => { alert("Não foi possível: " + e.message); ap.disabled = false; });
+        .then((l) => {
+          perfis = l; const novos = perfis.filter((p) => alvo.some((a) => a.id === p.id));
+          if (!valor) { desenhar(); aviso("Aprovação de <b>" + esc(alvo[0].nome) + "</b> retirada. A pessoa não abre mais os jogos.", "ok"); return; }
+          // o botão fica verde e a linha muda de cor antes de a conta sair da lista
+          ap.textContent = "✓ Aprovado"; ap.classList.add("feito"); const tr = ap.closest("tr"); if (tr && !todos) tr.classList.add("aprovada");
+          const ate = novos[0] && novos[0].aprovado_ate ? " até " + dia(novos[0].aprovado_ate) : "";
+          const av = aviso((todos ? "<b>" + novos.length + " contas aprovadas</b>" : "Acesso de <b>" + esc(alvo[0].nome) + "</b> aprovado" + ate) + ". Enviando o e-mail de boas-vindas…", "espera", 0);
+          setTimeout(desenhar, 1200);
+          avisarBoasVindas(novos.length ? novos : alvo, av);
+        }, (e) => { aviso("Não foi possível: " + esc(e.message), "ruim", 0); ap.disabled = false; ap.textContent = rotulo; });
+      return; }
+    const bv = ev.target.closest("[data-boasvindas]");
+    if (bv) { const p = perfis.find((x) => x.id === bv.dataset.boasvindas); if (!p) return;
+      if (!confirm("Reenviar o e-mail de boas-vindas para " + p.nome + " (" + p.email + ")?")) return;
+      bv.disabled = true; avisarBoasVindas([p], aviso("Enviando o e-mail de boas-vindas para " + esc(p.email) + "…", "espera", 0)).finally(() => { bv.disabled = false; });
       return; }
     const rn = ev.target.closest("[data-renovar]");
     if (rn) { const p = perfis.find((x) => x.id === rn.dataset.renovar); if (!p) return;
       const base = new Date(Math.max(Date.now(), p.aprovado_ate ? new Date(p.aprovado_ate).getTime() : 0)), ate = new Date(base); ate.setMonth(ate.getMonth() + 12);
       if (!confirm("Renovar o acesso de " + p.nome + " até " + ate.toLocaleDateString("pt-BR") + "?")) return; rn.disabled = true;
       N.api.sb.from("perfis").update({ aprovado_ate: ate.toISOString() }).eq("id", p.id).then((r) => { if (r.error) throw new Error(r.error.message); return N.api.adminPerfis(); })
-        .then((l) => { perfis = l; desenhar(); }, (e) => { alert("Não foi possível: " + e.message); rn.disabled = false; });
+        .then((l) => { perfis = l; desenhar(); aviso("Acesso de <b>" + esc(p.nome) + "</b> renovado até " + ate.toLocaleDateString("pt-BR") + ".", "ok"); }, (e) => { aviso("Não foi possível: " + esc(e.message), "ruim", 0); rn.disabled = false; });
       return; }
     const rl = ev.target.closest("[data-rel]");
     if (rl) { const [u, idp] = rl.dataset.rel.split("|"), pa = partidas.find((x) => x.usuario === u && x.id === idp), w = window.open("", "_blank");

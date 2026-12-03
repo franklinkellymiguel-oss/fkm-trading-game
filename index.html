@@ -293,6 +293,28 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
   const params = new URLSearchParams(location.search), volta = params.get("volta");
   const logado = () => !!(N && N.usuario);
   function mostrarConta(h) { $("cxConta").innerHTML = h; }
+  // boas-vindas na primeira entrada depois da aprovação (pedido do usuário em 03/12/2026); volta a aparecer se a conta
+  // for aprovada de novo (outra data de aprovação). O e-mail com o mesmo texto sai pela função aviso-liberacao.
+  function boasVindas(p) {
+    if (!p || p.admin || N.pendente || !p.aprovado || !p.aprovado_em) return;
+    const chave = "ace_boasvindas_" + p.id;
+    try { if (localStorage.getItem(chave) === p.aprovado_em) return; } catch (e) { return; }
+    const dl = $("dlg"); if (dl.open) return;
+    const ate = p.aprovado_ate ? new Date(p.aprovado_ate).toLocaleDateString("pt-BR") : "daqui a 12 meses", nome = esc(String(p.nome || p.apelido || "").trim().split(/\s+/)[0]);
+    const it = (t, d) => '<li style="margin:4px 0"><b>' + t + "</b> " + d + "</li>";
+    dl.innerHTML = '<form method="dialog" style="max-height:80vh;overflow:auto"><div class="selo" style="color:#7a5a12;background:#fbf5e8">✓ Acesso liberado</div>' +
+      '<h3 style="font-size:24px;margin:12px 0 8px">Bem-vindo ao ACE, ' + nome + "!</h3>" +
+      "<p>Que alegria ter você com a gente. O seu pagamento foi confirmado e o seu login está ativo por <b>12 meses, até " + ate + "</b>. A partir de agora, o mercado de energia é o seu tabuleiro: as regras e os prazos da CCEE, e cada hora com o PLD que o Brasil de fato viveu.</p>" +
+      '<ul style="padding-left:20px;margin:10px 0">' +
+      it("Três jogos:", "Comercializadora, Gerador e Consumidor, cada um com um lado do mercado.") +
+      it("Missões curtas e partidas completas,", "com perguntas sobre as regras para fixar cada conceito.") +
+      it("Cenários com código:", "o mesmo código repete o mesmo ano para todos. Desafie a sua turma.") +
+      it("Gráficos, relatório de desempenho em PDF e ranking", "para acompanhar a sua evolução.") +
+      "</ul><p class=\"muted\" style=\"font-size:14px\">Os 12 meses incluem as atualizações e os novos jogos do período. Também enviamos estas boas-vindas para o seu e-mail.</p>" +
+      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="bt ouro" value="ok">Começar a jogar</button></div></form>';
+    dl.showModal();
+    dl.addEventListener("close", () => { try { localStorage.setItem(chave, p.aprovado_em); } catch (e) {} $("conta").scrollIntoView({ behavior: "smooth" }); }, { once: true });
+  }
   function desenharConta(modo, recado) {
     const r = recado ? '<div class="msg ' + (recado.ok ? "ok" : "ruim") + '" role="status">' + esc(recado.msg) + "</div>" : "";
     $("btSugestao").hidden = !logado();
@@ -306,6 +328,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
         (N.diasRestantes !== null && !N.pendente && N.diasRestantes <= 30 ? '<div class="msg" role="status">O seu acesso vence em ' + N.acessoAte.toLocaleDateString("pt-BR") + " (faltam " + N.diasRestantes + ' dias). Para renovar, responda o e-mail da FKM ou escreva para contato@fkmenergy.com.br.</div>' : "") +
         (N.pendente ? '<div class="msg" role="status"><b>' + (N.vencido ? "Acesso vencido." : "Aguardando o pagamento.") + "</b> " + esc(N.MSG_PENDENTE) + "</div>" : '<div class="linha-ola"><a class="bt navy" href="comercializador.html">Jogo da Comercializadora</a><a class="bt navy" href="gerador.html">Jogo do Gerador</a><a class="bt navy" href="consumidor.html">Jogo do Consumidor</a></div>') +
         '<div class="linha-ola">' + (p.admin ? '<a class="bt contorno peq" href="admin.html">Painel do administrador</a>' : "") + '<button class="bt contorno peq" data-c="sair">Sair da conta</button></div></div>');
+      boasVindas(p);
       return;
     }
     if (modo === "nova-senha") { mostrarConta('<h3 style="font-size:22px;margin-bottom:14px">Criar nova senha</h3>' + r + '<form class="form" data-f="nova-senha"><label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><button class="bt ouro">Salvar a nova senha</button></form>'); return; }
