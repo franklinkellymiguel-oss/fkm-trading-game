@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>E-mails do ACE</title>
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="ui/fkm.css">
+<style>main { max-width: 640px; padding-top: 48px; } h1 { font-size: 30px; margin-bottom: 14px; } #caixa p + p { margin-top: 10px; }</style>
+</head>
+<body>
+<!-- descadastro.html — link "não quero receber" dos e-mails de relacionamento (plano 12-I). Chama a função descadastro
+     com o id da conta e o token do link; não precisa estar logado. -->
+<header class="nav"><div class="limite"><a href="index.html"><img class="logo" src="img/fkm-logo.png" alt="FKM Energy Strategy"></a><nav><a class="lk" href="index.html">Ir para o ACE</a></nav></div></header>
+<main class="limite"><h1>E-mails do ACE</h1><div class="cartao" id="caixa"><p class="muted">Registrando…</p></div></main>
+<script src="config.js"></script>
+<script>
+(() => {
+  const C = window.FKM_CONFIG || {}, q = new URLSearchParams(location.search), u = q.get("u") || "", t = q.get("t") || "", caixa = document.getElementById("caixa");
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  async function enviar(voltar) {
+    caixa.innerHTML = '<p class="muted">Registrando…</p>';
+    if (!C.url || !C.chave) { caixa.innerHTML = '<p>Esta cópia do site não está ligada ao servidor. Peça pelo e-mail contato@fkmenergy.com.br.</p>'; return; }
+    try {
+      const r = await fetch(C.url + "/functions/v1/" + (C.funcaoDescadastro || "descadastro"), { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: C.chave, Authorization: "Bearer " + C.chave }, body: JSON.stringify({ u, t, voltar }) });
+      const j = await r.json().catch(() => ({}));
+      if (!j.ok) { caixa.innerHTML = '<p class="msg ruim">' + esc(j.msg || "Não foi possível registrar agora.") + "</p>"; return; }
+      caixa.innerHTML = voltar
+        ? "<p><b>Pronto, " + esc(j.apelido) + "!</b> Você volta a receber as novidades e os lembretes do ACE.</p>"
+        : "<p><b>Pronto, " + esc(j.apelido) + ".</b> Você não vai mais receber os lembretes e as novidades do ACE.</p>" +
+          "<p class=\"muted\">As mensagens sobre a sua conta continuam: a liberação do acesso e o relatório de desempenho em PDF quando você conclui uma partida completa.</p>" +
+          '<p><button class="bt contorno" id="voltar">Mudei de ideia: quero voltar a receber</button></p>';
+      const b = document.getElementById("voltar"); if (b) b.onclick = () => enviar(true);
+    } catch (e) { caixa.innerHTML = '<p class="msg ruim">Sem conexão com o servidor. Tente de novo em alguns minutos.</p>'; }
+  }
+  enviar(false);
+})();
+</script>
+</body>
+</html>

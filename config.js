@@ -1,1 +1,1 @@
-window.FKM_CONFIG = { url: "https://tbhlznbqzhzbdskrjlir.supabase.co", chave: "sb_publishable_9UJWXV9RJt_weWxHytDP_Q_S3zPLWMX", bucket: true, marca: true, funcao: "quick-responder", funcaoAviso: "aviso-liberacao", versao: "202612030854" };
+window.FKM_CONFIG = { url: "https://tbhlznbqzhzbdskrjlir.supabase.co", chave: "sb_publishable_9UJWXV9RJt_weWxHytDP_Q_S3zPLWMX", bucket: true, marca: true, funcao: "quick-responder", funcaoAviso: "aviso-liberacao", versao: "202612061727" };

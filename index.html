@@ -224,7 +224,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
 </div></section>
 
 <section class="bloco" id="ranking"><div class="limite">
-  <div class="titulo-sec"><small>Ranking por cenário</small><h2>Quem operou melhor o mesmo ano</h2><p>Só partidas completas (sem missões). Os jogadores aparecem pelo apelido.</p></div>
+  <div class="titulo-sec"><small>Ranking por cenário</small><h2>Quem operou melhor o mesmo ano</h2><p>Só partidas completas (sem missões). Os jogadores aparecem pelo apelido. Em cada cenário jogam também 5 robôs (🤖), que seguem as regras sem conhecer o futuro: dá para medir a sua estratégia contra eles.</p></div>
   <div class="rank" id="rank"><div class="cartao"><p class="muted">Entre na sua conta para ver o ranking.</p></div></div>
 </div></section>
 
@@ -248,6 +248,7 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
 <dialog id="dlg"></dialog>
 
 <script src="config.js"></script>
+<script src="ui/cientistas.js"></script>
 <script>
 (async function () {
   "use strict";
@@ -337,9 +338,9 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (modo === "criar") h += '<form class="form" data-f="criar"><label class="campo">Nome completo<input name="nome" autocomplete="name" required></label>' +
       '<div class="duas"><label class="campo">Apelido no ranking<input name="apelido" maxlength="20" required></label><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label></div>' +
       '<div class="duas"><label class="campo">Senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><label class="campo">Repita a senha<input type="password" name="senha2" autocomplete="new-password" required></label></div>' +
-      '<label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos de Uso</a>, inclusive o preço de R$ 100,00 por 12 meses de acesso e a proibição de copiar ou redistribuir o jogo.</span></label>' +
+      '<label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos de Uso</a>, inclusive o pagamento único simbólico de R$ 100,00 por 12 meses de acesso e a proibição de copiar ou redistribuir o jogo.</span></label>' +
       '<div class="msg" style="font-size:13px"><b>Use um e-mail verdadeiro e seu.</b> Contas com e-mail inválido, inexistente ou de outra pessoa serão desativadas, com a perda das partidas e do lugar no ranking.</div>' +
-      '<span class="dica-preco"><button class="bt ouro" aria-describedby="dicaPreco">Criar conta</button><span class="dica" id="dicaPreco" role="tooltip">O acesso custa R$ 100,00 por 12 meses (pagamento único), com as atualizações e novas versões do período. Depois do cadastro, você recebe por e-mail as informações para o pagamento; confirmado o pagamento, o acesso é liberado.</span></span><p class="muted" style="font-size:13px">O apelido aparece no ranking; o nome e o e-mail, não.</p></form>';
+      '<span class="dica-preco"><button class="bt ouro" aria-describedby="dicaPreco">Criar conta</button><span class="dica" id="dicaPreco" role="tooltip">Acesso por 12 meses, em pagamento único simbólico de R$ 100,00, com todas as atualizações e novas versões do período. Depois do cadastro, você recebe por e-mail as informações para o pagamento; confirmado o pagamento, o acesso é liberado.</span></span><p class="muted" style="font-size:13px">O apelido aparece no ranking; o nome e o e-mail, não.</p></form>';
     else if (modo === "esqueci") h += '<form class="form" data-f="esqueci"><label class="campo">E-mail da conta<input type="email" name="email" autocomplete="email" required></label><button class="bt ouro">Enviar link para nova senha</button><button type="button" class="bt contorno peq" data-c="entrar">Voltar</button></form>';
     else h += '<form class="form" data-f="entrar"><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label><label class="campo">Senha<input type="password" name="senha" autocomplete="current-password" required></label>' +
       '<button class="bt ouro">Entrar</button><button type="button" class="bt contorno peq" data-c="esqueci">Esqueci a senha</button></form>';
@@ -385,12 +386,12 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (!logado()) { $("rank").innerHTML = '<div class="cartao"><p class="muted">' + (N ? "Entre na sua conta para ver o ranking." : "O ranking existe só na versão com contas.") + "</p></div>"; return; }
     try {
       const lin = await N.rankingCenarios(), g = {};
-      for (const x of lin) (g[x.papel + "|" + x.semente] = g[x.papel + "|" + x.semente] || []).push(x);
+      for (const x of lin) if (!x.robo) (g[x.papel + "|" + x.semente] = g[x.papel + "|" + x.semente] || []).push(x);   // destaque pelos jogadores reais
       const top = Object.entries(g).sort((a, b) => b[1].length - a[1].length).slice(0, 4);
       if (!top.length) { $("rank").innerHTML = '<div class="cartao"><p class="muted">Ainda não há partidas completas. Seja o primeiro!</p></div>'; return; }
       const det = await Promise.all(top.map(([k]) => { const [papel, sem] = k.split("|"); return N.ranking(sem, papel).then((l) => [papel, sem, l]); }));
-      $("rank").innerHTML = det.map(([papel, sem, l]) => '<div class="cartao"><h3>' + (papel === "GERADOR" ? "Gerador" : papel === "CONSUMIDOR" ? "Consumidor" : "Comercializadora") + " · cenário " + esc(sem) + '</h3><table><tbody>' +
-        l.slice(0, 5).map((x, k) => '<tr><td><span class="pos' + (k === 0 ? " p1" : "") + '">' + (k + 1) + "</span></td><td>" + esc(x.apelido) + '</td><td class="d num">' + (papel === "CONSUMIDOR" ? Number(x.resultado).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%" : rs(x.resultado)) + "</td></tr>").join("") + "</tbody></table></div>").join("");
+      $("rank").innerHTML = det.map(([papel, sem, l]) => '<div class="cartao"><h3>' + (papel === "GERADOR" ? "Gerador" : papel === "CONSUMIDOR" ? "Consumidor" : "Comercializadora") + " · cenário " + esc(window.ACE_CENARIO ? window.ACE_CENARIO.nome(sem) : sem) + '</h3><table><tbody>' +
+        l.slice(0, 5).map((x, k) => '<tr><td><span class="pos' + (k === 0 ? " p1" : "") + '">' + (k + 1) + "</span></td><td>" + (x.robo ? '<span title="Robô do cenário">🤖 </span>' : "") + esc(x.apelido) + '</td><td class="d num">' + (papel === "CONSUMIDOR" ? Number(x.resultado).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "%" : rs(x.resultado)) + "</td></tr>").join("") + "</tbody></table></div>").join("");
     } catch (e) { $("rank").innerHTML = '<div class="cartao"><p class="muted">Ranking indisponível agora.</p></div>'; }
   }
   // volta da recuperação de senha (o Supabase abre a sessão pelo link) ou do e-mail de confirmação
