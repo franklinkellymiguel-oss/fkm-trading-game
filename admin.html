@@ -71,12 +71,13 @@ tr.aprovada td { background: var(--okw); transition: background .3s; }
   } catch (e) { app.innerHTML = '<div class="msg ruim">Não foi possível falar com o servidor de contas.</div>'; return; }
   if (!N.perfil || !N.perfil.admin) { app.innerHTML = '<div class="msg ruim">Acesso restrito ao administrador. <a href="index.html">Voltar ao início</a></div>'; return; }
 
-  let perfis = [], partidas = [], sugestoes = [], robos = [], mensagens = [], envioAuto = null, aba = "aprovacoes", filtro = { jogo: "", status: "", busca: "" };
+  let perfis = [], partidas = [], sugestoes = [], robos = [], mensagens = [], envioAuto = null, cfgRotina = {}, aba = "aprovacoes", filtro = { jogo: "", status: "", busca: "" };
   // e-mails automáticos (migração 07): registro do que saiu e a chave do envio automático. Sem a migração, envioAuto = null.
   async function lerMensagens() {
     try { const [m, c] = await Promise.all([N.api.sb.from("mensagens").select("*").order("enviado_em", { ascending: false }).limit(300),
       N.api.sb.from("rotina_config").select("chave,valor")]);
-      mensagens = m.error ? [] : m.data || []; const e = !c.error && (c.data || []).find((x) => x.chave === "envio_automatico"); envioAuto = e ? e.valor === true : null;
+      mensagens = m.error ? [] : m.data || []; cfgRotina = {}; (c.error ? [] : c.data || []).forEach((x) => { cfgRotina[x.chave] = x.valor; });
+      envioAuto = "envio_automatico" in cfgRotina ? cfgRotina.envio_automatico === true : null;
     } catch (e) { mensagens = []; envioAuto = null; } }
   // robôs do ranking (tabela ranking_robos, só o admin lê o nível; sem a migração 07 a lista fica vazia)
   async function lerRobos() { try { const r = await N.api.sb.from("ranking_robos").select("semente,papel,nome,nivel,resultado,jogado_em"); return r.error ? [] : r.data || []; } catch (e) { return []; } }
@@ -180,8 +181,11 @@ tr.aprovada td { background: var(--okw); transition: background .3s; }
     const ultimo = {}; mensagens.filter((m) => m.status !== "FALHOU").forEach((m) => { const k = m.usuario + "|" + m.tipo, t = new Date(m.enviado_em).getTime(); ultimo[k] = Math.max(ultimo[k] || 0, t); ultimo[m.usuario] = Math.max(ultimo[m.usuario] || 0, t); });
     const n = {}; partidas.forEach((p) => { n[p.usuario] = (n[p.usuario] || 0) + 1; });
     const out = [], quer = (p, cod) => { if (!feito.has(p.id + "|" + cod + "|")) out.push([p, cod]); };
+    // cadastros antigos (fase de teste) ficam de fora: só quem se cadastrou depois de emails_desde, mais a lista emails_incluir
+    const desde = new Date(cfgRotina.emails_desde || "2026-12-07T02:00:00Z").getTime(), incluir = cfgRotina.emails_incluir || [];
     for (const p of perfis) {
       if (p.admin || p.ativo === false || !p.email || p.recebe_emails === false) continue;
+      if (incluir.indexOf(p.id) < 0 && new Date(p.criado_em).getTime() < desde) continue;
       const cr = agora - new Date(p.criado_em), np = n[p.id] || 0;
       if (!p.aprovado) { if (cr >= 10 * d && cr < 30 * d) quer(p, "P10"); else if (cr >= 7 * d && cr < 10 * d) quer(p, "P7"); continue; }
       if ((p.aprovado_ate && new Date(p.aprovado_ate) < agora) || !p.aprovado_em) continue;
@@ -197,14 +201,14 @@ tr.aprovada td { background: var(--okw); transition: background .3s; }
     if (envioAuto === null) return '<div class="cartao msg">Os e-mails automáticos ainda não estão ativos: rode a <b>supabase\\migracao_07_robos_mensagens.sql</b> no SQL Editor do Supabase.</div>';
     const P = porId(), prev = previstos();
     const chave = '<div class="cartao" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:260px"><b style="font-size:17px">Envio automático: ' + (envioAuto ? '<span style="color:#1d7a3a">ligado</span>' : '<span style="color:#a05a00">desligado (modo teste)</span>') + "</b><br>" +
-      '<span class="muted">' + (envioAuto ? "Os e-mails vão para os jogadores, por contato@fkmenergy.com.br. A rotina roda a cada 3 horas e envia das 8h às 21h." : "Modo teste: cada e-mail vai só para o seu e-mail, com o destinatário verdadeiro no assunto (até 12 por execução). Ligue quando estiver satisfeito com os testes.") + "</span></div>" +
+      '<span class="muted">' + (envioAuto ? "Os e-mails vão para os jogadores, por contato@fkmenergy.com.br. A rotina roda uma vez por dia, às 8h17." : "Modo teste: cada e-mail vai só para o seu e-mail, com o destinatário verdadeiro no assunto (até 12 por execução). Ligue quando estiver satisfeito com os testes.") + "</span></div>" +
       '<button class="bt ' + (envioAuto ? "contorno" : "ouro") + '" data-envio="' + (envioAuto ? "0" : "1") + '">' + (envioAuto ? "Desligar (voltar ao modo teste)" : "Ligar o envio automático") + "</button></div>";
     const tab = (l, vazio) => l.length ? '<div class="cartao rol"><table><thead><tr><th>Quando</th><th>Jogador</th><th>Mensagem</th><th>Situação</th><th>Para</th></tr></thead><tbody>' + l.join("") + "</tbody></table></div>" : '<div class="cartao muted">' + vazio + "</div>";
     const linhaPrev = prev.map(([p, cod]) => '<tr><td class="num">próxima execução</td><td>' + esc(p.apelido) + '<br><span class="ctx">' + esc(p.email) + "</span></td><td>" + cod + ' <span class="ctx">' + esc(TIPO_MSG[cod] || "") + '</span></td><td><span class="st lida">previsto</span></td><td class="ctx">' + (envioAuto ? esc(p.email) : "você (teste)") + "</td></tr>");
     const linhaEnv = mensagens.map((m) => { const p = P[m.usuario] || {}, cls = m.status === "FALHOU" ? "nova" : m.status === "TESTE" ? "lida" : "feita";
       return '<tr><td class="num">' + new Date(m.enviado_em).toLocaleString("pt-BR") + "</td><td>" + esc(p.apelido || "?") + "</td><td>" + esc(m.tipo) + ' <span class="ctx">' + esc(TIPO_MSG[m.tipo] || "") + (m.tipo === "REL" ? "" : "") + '</span></td><td><span class="st ' + cls + '">' + esc(m.status.toLowerCase()) + "</span>" + (m.erro ? '<br><span class="ctx">' + esc(m.erro) + "</span>" : "") + '</td><td class="ctx">' + esc(m.destinatario || "") + "</td></tr>"; });
     const desc = perfis.filter((p) => p.recebe_emails === false).length;
-    return chave + '<h3 style="margin:18px 0 8px">Previstos para a próxima execução (' + prev.length + ")</h3>" + tab(linhaPrev, "Nada previsto agora.") +
+    return chave + '<h3 style="margin:18px 0 8px">Previstos para a próxima execução (' + prev.length + ")</h3>" + tab(linhaPrev, "Nada previsto agora.") + '<p class="muted" style="margin-top:6px">Recebem e-mail só as contas cadastradas a partir de ' + new Date(cfgRotina.emails_desde || "2026-12-07T02:00:00Z").toLocaleDateString("pt-BR") + (cfgRotina.emails_incluir && cfgRotina.emails_incluir.length ? " e mais " + cfgRotina.emails_incluir.length + " conta(s) escolhida(s)" : "") + " (os cadastros da fase de teste ficam de fora).</p>" +
       '<p class="muted" style="margin-top:6px">Mais os relatórios em PDF das partidas completas que forem concluídas. ' + desc + " conta(s) pediram para não receber lembretes (continuam recebendo boas-vindas e relatório).</p>" +
       '<h3 style="margin:18px 0 8px">Últimos e-mails (' + mensagens.length + ")</h3>" + tab(linhaEnv, "Nenhum e-mail registrado ainda. A rotina roda no GitHub (repositório ace-rotinas).");
   }
@@ -326,7 +330,7 @@ tr.aprovada td { background: var(--okw); transition: background .3s; }
       en.disabled = true;
       N.api.sb.from("rotina_config").update({ valor: ligar, atualizado: new Date().toISOString() }).eq("chave", "envio_automatico").select("valor")
         .then(async (r) => { if (r.error) throw new Error(r.error.message); if (!r.data || !r.data.length) throw new Error("sem permissão (rode a migração 07)"); await lerMensagens(); desenhar();
-          aviso(ligar ? "<b>Envio automático ligado.</b> Os e-mails saem na próxima execução da rotina (a cada 3 horas, das 8h às 21h)." : "Envio automático desligado: modo teste.", "ok"); },
+          aviso(ligar ? "<b>Envio automático ligado.</b> Os e-mails saem na próxima execução da rotina (todo dia às 8h17)." : "Envio automático desligado: modo teste.", "ok"); },
           (e) => { aviso("Não foi possível: " + esc(e.message), "ruim", 0); en.disabled = false; });
       return; }
     const rl = ev.target.closest("[data-rel]");
