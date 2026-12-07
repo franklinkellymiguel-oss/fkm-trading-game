@@ -53,3 +53,7 @@ td.d, th.d { text-align: right; } .num { font-family: var(--mono); font-variant-
 .rodape { background: var(--navy); color: rgba(255, 255, 255, .78); padding: 36px 0; font-size: 14px; margin-top: 60px; }
 .rodape a { color: var(--gold3); }
 .rodape .limite { display: flex; flex-wrap: wrap; gap: 12px 30px; justify-content: space-between; align-items: center; }
+
+.ver-senha { font-size: 13px; margin-top: -4px; }
+.campo.erro input, .check.erro input { border-color: #c0392b; box-shadow: 0 0 0 3px rgba(192,57,43,.18); }
+.check.erro { color: #c0392b; }

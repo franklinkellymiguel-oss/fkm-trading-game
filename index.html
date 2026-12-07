@@ -332,17 +332,17 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
       boasVindas(p);
       return;
     }
-    if (modo === "nova-senha") { mostrarConta('<h3 style="font-size:22px;margin-bottom:14px">Criar nova senha</h3>' + r + '<form class="form" data-f="nova-senha"><label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><button class="bt ouro">Salvar a nova senha</button></form>'); return; }
+    if (modo === "nova-senha") { mostrarConta('<h3 style="font-size:22px;margin-bottom:14px">Criar nova senha</h3>' + r + '<form class="form" data-f="nova-senha"><label class="campo">Nova senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><label class="check ver-senha"><input type="checkbox" data-ver-senha> <span>Mostrar a senha</span></label><button class="bt ouro">Salvar a nova senha</button></form>'); return; }
     const aba = (m, t) => '<button type="button" data-c="' + m + '" aria-selected="' + (modo === m) + '">' + t + "</button>";
     let h = '<div class="abas">' + aba("entrar", "Entrar") + aba("criar", "Criar conta") + "</div>" + r;
     if (modo === "criar") h += '<form class="form" data-f="criar"><label class="campo">Nome completo<input name="nome" autocomplete="name" required></label>' +
       '<div class="duas"><label class="campo">Apelido no ranking<input name="apelido" maxlength="20" required></label><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label></div>' +
       '<div class="duas"><label class="campo">Senha (mínimo 8 caracteres)<input type="password" name="senha" autocomplete="new-password" required minlength="8"></label><label class="campo">Repita a senha<input type="password" name="senha2" autocomplete="new-password" required></label></div>' +
+      '<label class="check ver-senha"><input type="checkbox" data-ver-senha> <span>Mostrar a senha</span></label>' +
       '<label class="check"><input type="checkbox" name="termos"> <span>Li e aceito os <a href="termos.html" target="_blank">Termos de Uso</a>, inclusive o pagamento único simbólico de R$ 100,00 por 12 meses de acesso e a proibição de copiar ou redistribuir o jogo.</span></label>' +
-      '<div class="msg" style="font-size:13px"><b>Use um e-mail verdadeiro e seu.</b> Contas com e-mail inválido, inexistente ou de outra pessoa serão desativadas, com a perda das partidas e do lugar no ranking.</div>' +
       '<span class="dica-preco"><button class="bt ouro" aria-describedby="dicaPreco">Criar conta</button><span class="dica" id="dicaPreco" role="tooltip">Acesso por 12 meses, em pagamento único simbólico de R$ 100,00, com todas as atualizações e novas versões do período. Depois do cadastro, você recebe por e-mail as informações para o pagamento; confirmado o pagamento, o acesso é liberado.</span></span><p class="muted" style="font-size:13px">O apelido aparece no ranking; o nome e o e-mail, não.</p></form>';
     else if (modo === "esqueci") h += '<form class="form" data-f="esqueci"><label class="campo">E-mail da conta<input type="email" name="email" autocomplete="email" required></label><button class="bt ouro">Enviar link para nova senha</button><button type="button" class="bt contorno peq" data-c="entrar">Voltar</button></form>';
-    else h += '<form class="form" data-f="entrar"><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label><label class="campo">Senha<input type="password" name="senha" autocomplete="current-password" required></label>' +
+    else h += '<form class="form" data-f="entrar"><label class="campo">E-mail<input type="email" name="email" autocomplete="email" required></label><label class="campo">Senha<input type="password" name="senha" autocomplete="current-password" required></label><label class="check ver-senha"><input type="checkbox" data-ver-senha> <span>Mostrar a senha</span></label>' +
       '<button class="bt ouro">Entrar</button><button type="button" class="bt contorno peq" data-c="esqueci">Esqueci a senha</button></form>';
     mostrarConta(h);
   }
@@ -351,13 +351,44 @@ dialog::backdrop { background: rgba(7, 16, 42, .55); }
     if (b.dataset.c === "sair") { await N.sair(); desenharConta("entrar", { ok: true, msg: "Você saiu da conta." }); carregarRanking(); return; }
     desenharConta(b.dataset.c);
   });
+  // "Mostrar a senha": troca o tipo de todos os campos de senha do formulário
+  $("cxConta").addEventListener("change", (ev) => {
+    const c = ev.target.closest("[data-ver-senha]"); if (!c) return;
+    for (const el of c.form.querySelectorAll('input[name="senha"],input[name="senha2"]')) el.type = c.checked ? "text" : "password";
+  });
+  // erro no cadastro: devolve tudo o que foi digitado e leva o usuário ao campo que precisa de ajuste
+  function campoDoErro(msg) {
+    const m = String(msg || "");
+    if (/servidor|conexão|limite|espere/i.test(m)) return null;   // falha do servidor: não é erro de preenchimento
+    if (/nome completo/i.test(m)) return "nome";
+    if (/apelido/i.test(m)) return "apelido";
+    if (/não conferem/i.test(m)) return "senha2";
+    if (/senha/i.test(m)) return "senha";
+    if (/termos/i.test(m)) return "termos";
+    if (/e-mail|conta com esse/i.test(m)) return "email";
+    return null;
+  }
+  function restaurarCadastro(d, ver, msg) {
+    const g = document.querySelector('#cxConta form[data-f="criar"]'); if (!g) return;
+    for (const [k, v] of Object.entries(d)) { const el = g.elements[k]; if (!el || !el.name) continue; if (el.type === "checkbox") el.checked = !!v; else el.value = v; }
+    const cv = g.querySelector("[data-ver-senha]"); if (cv && ver) { cv.checked = true; cv.dispatchEvent(new Event("change", { bubbles: true })); }
+    const alvo = campoDoErro(msg), el = alvo && g.elements[alvo];
+    if (el) { el.setAttribute("aria-invalid", "true"); el.closest("label").classList.add("erro"); el.focus(); if (el.select && el.type !== "checkbox") el.select(); el.addEventListener("input", () => { el.removeAttribute("aria-invalid"); el.closest("label").classList.remove("erro"); }, { once: true }); }
+    else g.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   $("cxConta").addEventListener("touchstart", (ev) => { const w = ev.target.closest(".dica-preco"); if (w && !w.classList.contains("aberta")) { w.classList.add("aberta"); ev.preventDefault(); } }, { passive: false });
   $("cxConta").addEventListener("submit", async (ev) => {
-    ev.preventDefault(); const f = ev.target, d = Object.fromEntries(new FormData(f)), bt = f.querySelector("button"); bt.disabled = true;
+    ev.preventDefault(); const f = ev.target, d = Object.fromEntries(new FormData(f)), bt = f.querySelector("button.bt.ouro") || f.querySelector("button"); bt.disabled = true;
     let r;
-    if (f.dataset.f === "criar") { d.termos = !!d.termos; r = await N.cadastrar(d);
+    if (f.dataset.f === "criar") { d.termos = !!d.termos; bt.textContent = "Criando a conta…"; r = await N.cadastrar(d);
+      // falha temporária do servidor de e-mail (o Supabase desfaz o cadastro): tenta de novo, sem o usuário perceber
+      for (let k = 0; k < 2 && !r.ok && /sending confirmation email|error sending/i.test(r.msg); k++) { await new Promise((ok) => setTimeout(ok, 4000 * (k + 1))); r = await N.cadastrar(d); }
       if (r.ok && r.entrou && volta && /^(comercializador|gerador|consumidor)\.html$/.test(volta)) { location.href = volta; return; }
-      if (!r.ok) { desenharConta("criar", r); const g = f.closest("#cxConta").querySelector('form[data-f="criar"]'); if (g) for (const [k, v] of Object.entries(d)) { const el = g.elements[k]; if (el && el.type !== "password" && el.type !== "checkbox") el.value = v; } }
+      if (!r.ok) {
+        if (/sending confirmation email|error sending/i.test(r.msg)) r = { ok: false, msg: "Não conseguimos enviar agora o e-mail de confirmação (falha temporária do servidor de e-mail). Os seus dados continuam abaixo: clique em Criar conta de novo daqui a 1 ou 2 minutos. Se persistir, escreva para contato@fkmenergy.com.br." };
+        const ver = !!(f.querySelector("[data-ver-senha]") || {}).checked;
+        desenharConta("criar", r); restaurarCadastro(d, ver, r.msg);
+      }
       else { desenharConta("entrar", r); if (r.entrou) carregarRanking(); } }
     else if (f.dataset.f === "entrar") { r = await N.entrar(d.email, d.senha); if (r.ok && volta && /^(comercializador|gerador|consumidor|admin)\.html$/.test(volta)) { location.href = volta; return; } desenharConta("entrar", r); if (r.ok) carregarRanking(); }
     else if (f.dataset.f === "esqueci") { r = await N.recuperar(d.email); desenharConta("esqueci", r); }
